@@ -124,3 +124,15 @@ def test_analysis_on_fake_results(tmp_path):
     assert path.exists() and path.with_suffix(".pdf").exists()
     text = headline_findings(df)
     assert "HEADLINE FINDINGS" in text and "Variant B" in text
+
+
+def test_analysis_with_missing_alpha(tmp_path):
+    from m2fedsa_lc.analysis import _degradation_label
+
+    results = [
+        _fake_result(f"B1_no_compression_s{s}", "none", "centralized", s, 0.65, 4_767_744) for s in (42, 123, 7)
+    ] + [_fake_result("B1_no_compression_fed_N10_a0.5", "none", "federated_N10_a0.5", 42, 0.63, 4_767_744)]
+    path = plot_rate_accuracy(summarize(results), tmp_path / "partial.png")
+    assert path.exists()
+    assert _degradation_label(0.0) == "0.00" and _degradation_label(-0.0) == "0.00"
+    assert _degradation_label(1.5) == "−1.50" and _degradation_label(-0.25) == "+0.25"

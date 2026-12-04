@@ -81,6 +81,13 @@ def _fed_key(config: str, alpha: float, n_clients: int) -> str:
     return f"{config}_fed_N{n_clients}_a{alpha}"
 
 
+def _degradation_label(v: float, _pos=None) -> str:
+    """Tick label for a degradation axis: a positive drop reads as a loss (−x), a gain as +x."""
+    if abs(v) < 0.005:
+        return "0.00"
+    return f"−{v:.2f}" if v > 0 else f"+{-v:.2f}"
+
+
 def plot_rate_accuracy(
     df: pd.DataFrame,
     out_path,
@@ -144,13 +151,16 @@ def plot_rate_accuracy(
     ax.grid(True, which="both", alpha=0.3)
     ax.legend(loc="lower right", fontsize=9, framealpha=0.95)
 
+    # Only alphas with at least one federated result get bars, legend entries and ticks.
+    available = [a for a in alphas if any(_row(df, _fed_key(m, a, n_clients)) is not None for m in methods)]
+
     # ── Panel 2: federated bars for every alpha, centralized reference ──
     ax = axes[1]
     x = np.arange(len(methods))
     width = 0.22
-    offsets = np.linspace(-(len(alphas) - 1) / 2, (len(alphas) - 1) / 2, len(alphas)) * width
+    offsets = np.linspace(-(len(available) - 1) / 2, (len(available) - 1) / 2, len(available)) * width
     top = 0.5
-    for i, alpha in enumerate(alphas):
+    for i, alpha in enumerate(available):
         vals = []
         for m in methods:
             row = _row(df, _fed_key(m, alpha, n_clients))
@@ -178,7 +188,6 @@ def plot_rate_accuracy(
 
     # ── Panel 3: degradation vs. alpha per method ──
     ax = axes[2]
-    available = [a for a in alphas if any(_row(df, _fed_key(m, a, n_clients)) is not None for m in methods)]
     for m in methods:
         cen_row = _row(df, m, "centralized")
         if cen_row is None:
@@ -195,13 +204,13 @@ def plot_rate_accuracy(
     ax.set_xlabel("Dirichlet β (heterogeneity)", fontsize=11)
     ax.set_ylabel("AUC Degradation vs. Centralized (pts)", fontsize=11)
     ax.set_title("Federated Degradation vs. Non-IID Level", fontsize=12, fontweight="bold")
-    ax.invert_xaxis()  # left = more non-IID
+    ax.invert_xaxis()  # larger β (closer to IID) on the left, more non-IID to the right
     ax.set_xticks(available)
     ax.set_xticklabels([f"β={a}\n({ALPHA_STYLES.get(a, (None, ''))[1]})" for a in available], fontsize=9)
     ax.grid(True, alpha=0.3)
     ax.legend(loc="upper right", fontsize=9, framealpha=0.95)
     # Degradation is plotted as a positive drop; label it as a loss of AUC points.
-    ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"−{v:.2f}" if v > 0 else f"+{-v:.2f}"))
+    ax.yaxis.set_major_formatter(ticker.FuncFormatter(_degradation_label))
 
     fig.tight_layout()
     out_path = Path(out_path)
