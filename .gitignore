@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
+.env
+
+# Data, results and checkpoints (large / regenerated)
+data/
+results/
+*.pt
+*.pth
+*.ckpt
+*.zip
+
+# Credentials
+kaggle.json
+
+# Editors / OS
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
