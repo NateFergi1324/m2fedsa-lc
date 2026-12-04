@@ -65,12 +65,12 @@ src/m2fedsa_lc/
   analysis.py          Summary table, 3-panel rate-accuracy figure, headline findings
   cli.py               `m2fedsa-lc` command
 tests/                 Offline CPU tests on tiny random backbones
-notebooks/             Original Colab notebook, with outputs
+notebooks/             run_on_colab.ipynb (GPU launcher) and the original notebook, with outputs
 ```
 
 ## Install
 
-Python 3.10+. A CUDA GPU is needed for full runs. The reported results used a Colab A100.
+Python 3.10+. Full runs need a CUDA GPU. Without one, use the Colab notebook below. The reported results used a Colab A100. The tests run on any CPU.
 
 ```bash
 git clone https://github.com/NateFergi1324/m2fedsa-lc.git
@@ -126,27 +126,14 @@ m2fedsa-lc analyze results/results_v3.json --out-dir results
 
 For a quick local check on CPU, add `--limit-train 64 --limit-val 32 --set num_workers=0`.
 
-### On Colab
+### On a Colab GPU (no local CUDA needed)
 
-```python
-!git clone https://github.com/NateFergi1324/m2fedsa-lc.git
-%cd m2fedsa-lc
-!pip install -q -e ".[data]"
-```
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/NateFergi1324/m2fedsa-lc/blob/main/notebooks/run_on_colab.ipynb)
 
-```python
-import os
-from google.colab import userdata
-os.environ["KAGGLE_USERNAME"] = userdata.get("KAGGLE_USERNAME")
-os.environ["KAGGLE_KEY"] = userdata.get("KAGGLE_KEY")
-```
+[`notebooks/run_on_colab.ipynb`](notebooks/run_on_colab.ipynb) clones this repo onto a Colab GPU runtime, downloads the data and runs the smoke test, the sweep and the analysis. Results go to Google Drive, so a disconnected sweep resumes where it stopped. Before running it:
 
-```python
-from google.colab import drive
-drive.mount("/content/drive")
-!m2fedsa-lc download-data --dest /content/hateful_memes
-!m2fedsa-lc sweep --preset v3 --data-dir /content/hateful_memes --out-dir /content/drive/MyDrive/m2fedsa_lc_results
-```
+1. Choose **Runtime → Change runtime type → GPU**.
+2. Add `KAGGLE_USERNAME` and `KAGGLE_KEY` as Colab secrets (the key icon in the sidebar).
 
 ## Tests
 
