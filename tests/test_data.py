@@ -55,6 +55,10 @@ def test_dataset_items(memes_dir):
     assert item["pixel_values"].shape == (3, 8, 8)
     assert item["label"].item() == 1
 
+    assert ds.text_token_counts() == [6, 6, 6]  # "meme 0" is 6 fake tokens, all real
+    short = HatefulMemesDS(memes_dir / "dev.jsonl", memes_dir, FakeTokenizer(), None, max_len=4)
+    assert short.text_token_counts() == [4, 4, 4]  # truncated to max_len
+
     sub = limit(ds, 2)
     assert len(sub) == 2 and sub.labels == [0, 1]
     assert limit(ds, None) is ds

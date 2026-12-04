@@ -121,8 +121,10 @@ m2fedsa-lc run --kind quant --bits 4 --set lambda_3=0.5 --set batch_size=32
 Summarize results into `summary.csv`, `rate_accuracy.png/.pdf` and the headline findings:
 
 ```bash
-m2fedsa-lc analyze results/results_v3.json --out-dir results
+m2fedsa-lc analyze results/results_v3.json --out-dir results --data-dir data/hateful_memes
 ```
+
+The findings report the DKTS lift as best Stage-2 AUC minus the Stage-1 final AUC, accuracy next to AUC, and a 95% confidence interval over the dev samples for every run, with paired tests where runs stored per-sample scores. `--data-dir` is optional: it reads the dev captions to count the uplink bits for real (non-padding) text tokens only, and the exact dev class counts. See Phase 1 in [ROADMAP.md](ROADMAP.md).
 
 For a quick local check on CPU, add `--limit-train 64 --limit-val 32 --set num_workers=0`.
 

@@ -10,7 +10,7 @@ from m2fedsa_lc.config import FederatedConfig
 from m2fedsa_lc.experiments import ResultStore, RunSpec, get_preset, run_sweep, v3_runs
 from m2fedsa_lc.training import trainable_keys
 
-from .conftest import IMAGE_SIZE, tiny_model_builder
+from .conftest import IMAGE_SIZE, SEQ_LEN, tiny_model_builder
 
 
 def test_forward_shapes_and_frozen_backbone(cfg):
@@ -55,6 +55,11 @@ def test_run_paths(spec, cfg, loaders, device, tmp_path):
     assert 0.0 <= r["final_final_acc"] <= 1.0
     assert r["uplink_bits_total"] > 0
     assert len(r["history"]) >= 1
+    # Phase 1: per-sample scores for CIs (M5), F1 and predicted-positive rate (M3), real-token bits (M4).
+    assert len(r["final_scores"]) == len(r["final_labels"]) == len(val.dataset)
+    assert {"final_final_f1", "final_final_pos_rate"} <= r.keys() and "val_pos_rate" in r["history"][0]
+    assert r["val_mean_text_tokens"] == SEQ_LEN / 2  # SyntheticMemes masks the second half
+    assert r["uplink_bits_text_real"] == pytest.approx(r["uplink_bits_text"] / 2)
     assert (tmp_path / "results_summary.csv").exists()
     json.loads((tmp_path / "results.json").read_text())
 

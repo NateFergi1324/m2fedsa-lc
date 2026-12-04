@@ -43,17 +43,18 @@ class HatefulMemesDS(Dataset):
     def __len__(self) -> int:
         return len(self.items)
 
+    def text_token_counts(self) -> list[int]:
+        """Non-padding text tokens per item, exactly as ``__getitem__`` tokenizes them (no images loaded)."""
+        return [int(self._tokenize(it["text"])["attention_mask"].sum()) for it in self.items]
+
+    def _tokenize(self, text: str):
+        return self.tok(text, truncation=True, padding="max_length", max_length=self.max_len, return_tensors="pt")
+
     def __getitem__(self, i):
         it = self.items[i]
         img = Image.open(self.img_root / it["img"]).convert("RGB")
         pix = self.img_proc(img, return_tensors="pt")["pixel_values"][0]
-        tok = self.tok(
-            it["text"],
-            truncation=True,
-            padding="max_length",
-            max_length=self.max_len,
-            return_tensors="pt",
-        )
+        tok = self._tokenize(it["text"])
         return {
             "pixel_values": pix,
             "input_ids": tok["input_ids"][0],

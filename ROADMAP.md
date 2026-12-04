@@ -42,15 +42,20 @@ Validation AUC. Centralized runs are mean ± std over seeds 42, 123 and 7. Feder
 
 ## Phase 1: measurement fixes (no GPU)
 
-These are changes to `analysis.py` and `bitrate.py`. M1–M3 and M5 are recomputed from the per-epoch history already stored in the Phase 0 results file. M4 needs the tokenizer and dev captions, but no GPU.
+Done on 2026-12-04, in `analysis.py`, `bitrate.py` and `training/evaluation.py`. Training is unchanged: tiny centralized and federated runs give identical losses, AUCs and checkpoints before and after. `m2fedsa-lc analyze` now applies every fix to any results file, including v3. Runs made with this version also record what the v3 file lacks: per-sample dev scores, F1, the predicted-positive rate and real-token bits.
 
 | ID | Status | Fix | Why | Paper affected |
 |---|---|---|---|---|
-| M1 | todo | DKTS lift = best Stage-2 AUC − Stage-1 final AUC, with the max taken over Stage-2 epochs only. Report negative values. | The current `dkts_lift` takes the max over *all* epochs, including the Stage-1 epoch it is compared with, so it can never be negative. | Table 2, RQ3 |
-| M2 | todo | Report β=0.1 next to β=0.5 and 1.0. | v3 already runs β=0.1. In v3 every method is at chance there (AUC 0.52–0.54), and Variant B also drops the most at β=1.0 (see the findings above). | Abstract, Table 1, RQ2 |
-| M3 | todo | Report accuracy and F1 next to AUC. Flag runs whose predictions collapse to one class. | Federated validation accuracy is ≈ 0.50. | Table 1 |
-| M4 | todo | Count only non-padding text tokens in the uplink bits. | The server masks padding, so it never needs to be sent. Current counts assume all 96 positions. | Table 1 kbits and ratios |
-| M5 | todo | Mean ± std over seeds plus a bootstrap CI over the 500 dev samples. | Several claimed gaps are within seed noise, and federated runs are single-seed. | RQ2 robustness claim |
+| M1 | done | DKTS lift = best Stage-2 AUC − Stage-1 final AUC, with the max taken over Stage-2 epochs only, recomputed from each run's history. Negative values are reported. The old value stays in `summary.csv` as `dkts_lift_legacy_mean`. | The current `dkts_lift` takes the max over *all* epochs, including the Stage-1 epoch it is compared with, so it can never be negative. | Table 2, RQ3 |
+| M2 | done | Report β=0.1 next to β=0.5 and 1.0. The summary, figure and findings all include it; runs whose dev-sample CI includes AUC 0.5 are marked "(chance)". The paper text still needs updating. | v3 already runs β=0.1. In v3 every method is at chance there (AUC 0.52–0.54), and Variant B also drops the most at β=1.0 (see the findings above). | Abstract, Table 1, RQ2 |
+| M3 | done | Report accuracy, F1 and the predicted-positive rate next to AUC, and flag runs whose predictions collapse to one class. v3 did not record predictions, so for v3 the analysis lists configs whose accuracy is within 2 pts of always predicting the majority class: 9 of 16, all federated. | Federated validation accuracy is ≈ 0.50. | Table 1 |
+| M4 | done (code) | Count only non-padding text tokens in the uplink bits (`uplink_kbits_real`). New runs record it. For v3, run `analyze --data-dir` where the data is, e.g. the Colab analyze cell, which now passes it. **The v3 number is still pending.** | The server masks padding, so it never needs to be sent. Current counts assume all 96 positions. | Table 1 kbits and ratios |
+| M5 | done | Mean ± std and a t-interval over seeds, plus a 95% CI over the dev samples for every run: a bootstrap when per-sample scores exist, the Hanley–McNeil approximation otherwise (v3). With scores, a paired bootstrap tests each method against B1 and each federated run against its centralized run. | Several claimed gaps are within seed noise, and federated runs are single-seed. | RQ2 robustness claim |
+
+**What Phase 1 shows on v3:**
+
+- **One run's AUC is only known to about ±4.9 pts.** That is the dev-sample 95% CI (Hanley–McNeil, assuming 250/250 dev classes), and it is larger than every federated drop at β=0.5 and 1.0 (≤1.8 pts). Averaging seeds does not shrink it, because all seeds use the same 500 dev samples. A paired test on the same samples can resolve smaller gaps. v3 lacks the per-sample scores it needs, and v4 will record them.
+- **DKTS lift with the M1 definition, centralized:** B1 +1.06, B2 +0.88, Variant A +0.65, Variant B +1.34 pts. The old definition gave Variant A +1.41.
 
 ## Phase 2: correctness fixes (behind flags)
 
@@ -123,4 +128,4 @@ About 290 Colab Pro compute units are available.
 | **Subtotal (roughly the current budget)** | **~260–305** |
 | Not yet funded: federated extra seeds, A2, A4, A5 | ~175 more |
 
-Suggested order: Phase 1 (free) → C1–C7 and C9 → Phase 3 core → A2b → A1 → the rest as units allow.
+Suggested order: Phase 1 (done) → C1–C7 and C9 → Phase 3 core → A2b → A1 → the rest as units allow.

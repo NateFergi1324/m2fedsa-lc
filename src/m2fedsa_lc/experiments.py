@@ -13,7 +13,7 @@ from typing import Any
 import pandas as pd
 import torch
 
-from .bitrate import bits_per_sample
+from .bitrate import bits_per_sample, mean_text_tokens, real_token_bits
 from .config import Config, FederatedConfig
 from .models import M2FedSA_LC, build_compressor_pair
 from .training import dirichlet_partition, federated_train, make_client_loaders, train_model
@@ -163,6 +163,11 @@ def run_experiment(
         )
         hist, final = federated_train(model, client_loaders, val_loader, cfg, fed, spec.tag, device)
 
+    # Measured after training: iterating a DataLoader draws from the global RNG, so doing
+    # this earlier would change the shuffle order and break parity with v3.
+    text_positions = int(next(iter(val_loader))["attention_mask"].shape[1])
+    text_tokens = mean_text_tokens(val_loader)
+
     result: dict[str, Any] = {
         "tag": spec.tag,
         "kind": spec.kind,
@@ -172,6 +177,9 @@ def run_experiment(
         "uplink_bits_vision": v_bits,
         "uplink_bits_text": t_bits,
         "uplink_bits_total": v_bits + t_bits,
+        "text_positions": text_positions,
+        "val_mean_text_tokens": text_tokens,
+        "uplink_bits_text_real": real_token_bits(t_bits, text_positions, text_tokens),
         "trainable_params": n_trainable,
         **{f"final_{k}": v for k, v in final.items()},
         "history": hist,

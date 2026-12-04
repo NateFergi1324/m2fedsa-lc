@@ -122,8 +122,43 @@ def cmd_run(args) -> int:
 def cmd_analyze(args) -> int:
     from .analysis import analyze
 
-    analyze(args.results, args.out_dir)
+    text_tokens, dev_counts = args.text_tokens, None
+    if args.data_dir:
+        try:
+            tokens, dev_counts = dev_split_stats(args.results, args.data_dir)
+            text_tokens = text_tokens if text_tokens is not None else tokens
+        except FileNotFoundError as e:
+            log.warning("Skipping dev-split stats (%s); real-token bits and exact class counts are left out.", e)
+    analyze(args.results, args.out_dir, text_tokens=text_tokens, dev_counts=dev_counts)
     return 0
+
+
+def dev_split_stats(results_path, data_dir) -> tuple[float, tuple[int, int]]:
+    """Mean real text tokens and (non-hateful, hateful) counts of the dev split the runs used."""
+    from transformers import AutoTokenizer
+
+    from .analysis import load_results
+    from .data import HatefulMemesDS, find_split_files, resolve_data_root
+
+    stored = load_results(results_path)[0].get("config", {})
+    run_cfg = Config(**{k: v for k, v in stored.items() if k in Config().to_dict()})
+    root = resolve_data_root(data_dir)
+    _, val_jsonl = find_split_files(root)
+    tokenizer = AutoTokenizer.from_pretrained(run_cfg.text_model)
+    ds = HatefulMemesDS(val_jsonl, root, tokenizer, None, run_cfg.max_text_length)
+    counts = ds.text_token_counts()
+    labels = ds.labels
+    mean_tokens = sum(counts) / max(len(counts), 1)
+    dev_counts = (labels.count(0), labels.count(1))
+    log.info(
+        "Dev split %s: %d samples (%d non-hateful, %d hateful), %.1f real text tokens per sample (of %d)",
+        val_jsonl.name,
+        len(labels),
+        *dev_counts,
+        mean_tokens,
+        run_cfg.max_text_length,
+    )
+    return mean_tokens, dev_counts
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -171,6 +206,18 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("analyze", help="Summary table, rate-accuracy figure and headline findings")
     p.add_argument("results", help="Results JSON written by sweep/run")
     p.add_argument("--out-dir", default=DEFAULT_OUT_DIR)
+    p.add_argument(
+        "--data-dir",
+        default=None,
+        help="Hateful Memes folder: reads the dev captions and labels for real-token uplink bits and exact "
+        "class counts (needs the tokenizer, no GPU)",
+    )
+    p.add_argument(
+        "--text-tokens",
+        type=float,
+        default=None,
+        help="Mean real text tokens per sample, if known, instead of --data-dir",
+    )
     p.set_defaults(func=cmd_analyze)
     return parser
 
