@@ -20,8 +20,24 @@ Status values: `todo`, `running`, `done`. Cost estimates assume a Colab Pro L4 a
 
 | Status | Item | Cost |
 |---|---|---|
-| running | Re-run the 24-run `v3` sweep on an L4 into `MyDrive/m2fedsa_lc_results/results_v3.json` | ~25–40 h, ~75–120 units |
-| todo | Compare against paper Table 1 (A100 runs). Differences within seed noise confirm the refactor reproduces the paper. | none |
+| running | Re-run the 24-run `v3` sweep on an L4 into `MyDrive/m2fedsa_lc_results/results_v3.json`. 20 of 24 done as of 2026-12-04; the four federated β=0.1 runs are left. | ~25–40 h, ~75–120 units |
+| done | Compare against paper Table 1 (A100 runs). Every centralized mean is within 0.3 pts of the paper, well inside seed noise, so the refactor reproduces the paper. | none |
+
+### v3 findings so far (20 of 24 runs)
+
+Validation AUC. Centralized runs are mean ± std over seeds 42, 123 and 7. Federated runs use 10 clients and one seed.
+
+| Method | Paper (A100) | v3 centralized | v3 fed. β=1.0 | v3 fed. β=0.5 | Drop at β=1.0 / 0.5 (pts) |
+|---|---:|---:|---:|---:|---:|
+| B1: no compression | 0.6507 ± 0.0107 | 0.6491 ± 0.0101 | 0.6434 | 0.6320 | 0.57 / 1.70 |
+| B2: 8-bit quant. | 0.6006 ± 0.0059 | 0.5988 ± 0.0050 | 0.5808 | 0.5829 | 1.80 / 1.59 |
+| Variant A, k=64 | 0.6309 ± 0.0112 | 0.6281 ± 0.0114 | 0.6127 | 0.6184 | 1.54 / 0.98 |
+| Variant B, K=128 | 0.6195 ± 0.0052 | 0.6179 ± 0.0036 | 0.5999 | 0.6174 | 1.81 / 0.05 |
+
+- **The VQ robustness claim does not replicate.** Variant B loses only 0.05 pts at β=0.5, as in the paper, but 1.81 pts at β=1.0 (near-IID), the largest drop of the four. With one federated seed, these drops are within noise (centralized std is 0.4–1.1 pts). M2, M5 and the Phase 3 extra seeds test this properly.
+- **DKTS lift is overstated (M1).** Centralized lift as the code reports it / best Stage-2 AUC − Stage-1 final / best Stage-2 AUC − best Stage-1 AUC: B1 +1.06 / +1.06 / +1.06, B2 +0.91 / +0.88 / +0.69, Variant A +1.41 / +0.65 / +0.16, Variant B +1.34 / +1.34 / +0.80. In 8 of 20 runs (5 of 8 federated) the best checkpoint comes from Stage 1. In Variant A seed 7, the best Stage-2 AUC is 1.3 pts *below* the Stage-1 final AUC, yet the code reports +0.98.
+- **Federated predictions are close to chance (M3).** Federated accuracy is 0.500–0.552 even where AUC is 0.60–0.64.
+- **Stage 2 is cut short (new bug C9).** Variant A gets one Stage-2 epoch or round in 4 of its 5 runs.
 
 ## Phase 1: measurement fixes (no GPU)
 
@@ -30,7 +46,7 @@ These are changes to `analysis.py` and `bitrate.py`. M1–M3 and M5 are recomput
 | ID | Status | Fix | Why | Paper affected |
 |---|---|---|---|---|
 | M1 | todo | DKTS lift = best Stage-2 AUC − Stage-1 final AUC, with the max taken over Stage-2 epochs only. Report negative values. | The current `dkts_lift` takes the max over *all* epochs, including the Stage-1 epoch it is compared with, so it can never be negative. | Table 2, RQ3 |
-| M2 | todo | Report β=0.1 next to β=0.5 and 1.0. | v3 already runs β=0.1. There Variant B drops 8.6 pts, about as much as the other methods. | Abstract, Table 1, RQ2 |
+| M2 | todo | Report β=0.1 next to β=0.5 and 1.0. | v3 already runs β=0.1. In the original notebook run, Variant B drops 8.6 pts there, about as much as the other methods. In v3 it also drops the most at β=1.0 (see the findings above). | Abstract, Table 1, RQ2 |
 | M3 | todo | Report accuracy and F1 next to AUC. Flag runs whose predictions collapse to one class. | Federated validation accuracy is ≈ 0.50. | Table 1 |
 | M4 | todo | Count only non-padding text tokens in the uplink bits. | The server masks padding, so it never needs to be sent. Current counts assume all 96 positions. | Table 1 kbits and ratios |
 | M5 | todo | Mean ± std over seeds plus a bootstrap CI over the 500 dev samples. | Several claimed gaps are within seed noise, and federated runs are single-seed. | RQ2 robustness claim |
@@ -46,11 +62,12 @@ These are changes to `analysis.py` and `bitrate.py`. M1–M3 and M5 are recomput
 | C5 | todo | `ftran_mode` | Compare `v_proj(F̈_v)` with its half of F̃, which lives in the same 256-d space, instead of mean-pooling 768→256 by consecutive triples. | Eq. 4 |
 | C6 | todo | `freeze_backbone_dropout` | Keep the frozen backbone layers in eval mode during training. | — |
 | C7 | todo | `selection_split` | Hold out ~10% of train for early stopping and model selection, and report dev as the test score. Today the same 500 dev samples are used both to pick the best epoch and to report it. | §4.2 |
-| C8 | todo | `adapter_placement` | Put an MA inside every low-level layer and a TA inside the top high-level layers (Eqs. 1–2), instead of one of each at the cut and the output. This is the largest change: it hooks into the HF Swin/RoBERTa layers and changes trainable parameter counts, so it lands after C1–C7. | §3.1.3 |
+| C9 | todo | `stage2_patience_reset` | Reset the early-stopping counter when Stage 2 starts. Today it keeps counting through Stage 1 and is only checked in Stage 2, so a run that peaked early in Stage 1 stops after a single Stage-2 epoch or round (v3: Variant A seeds 42 and 7, and both Variant A federated runs). This affects `centralized.py` and `federated.py`. | Alg. 1–2 |
+| C8 | todo | `adapter_placement` | Put an MA inside every low-level layer and a TA inside the top high-level layers (Eqs. 1–2), instead of one of each at the cut and the output. This is the largest change: it hooks into the HF Swin/RoBERTa layers and changes trainable parameter counts, so it lands after C1–C7 and C9. | §3.1.3 |
 
 ## Phase 3: v4 re-baseline
 
-A `v4` preset runs the v3 configuration with C1–C7 on.
+A `v4` preset runs the v3 configuration with C1–C7 and C9 on.
 
 | Status | Runs | Count | Cost |
 |---|---|---|---|
@@ -104,4 +121,4 @@ About 290 Colab Pro compute units are available.
 | **Subtotal (roughly the current budget)** | **~260–305** |
 | Not yet funded: federated extra seeds, A2, A4, A5 | ~175 more |
 
-Suggested order: Phase 1 (free) → C1–C7 → Phase 3 core → A2b → A1 → the rest as units allow.
+Suggested order: Phase 1 (free) → C1–C7 and C9 → Phase 3 core → A2b → A1 → the rest as units allow.
