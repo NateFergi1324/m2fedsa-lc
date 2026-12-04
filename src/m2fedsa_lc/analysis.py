@@ -184,7 +184,7 @@ def plot_rate_accuracy(
     ax.set_ylim(0.50, top + 0.03)
     ax.axhline(0.5, color="gray", linestyle=":", alpha=0.4)
     ax.grid(True, axis="y", alpha=0.3)
-    ax.legend(loc="lower right", fontsize=8.5, framealpha=0.95)
+    ax.legend(loc="upper right", fontsize=8.5, framealpha=0.95)  # bars sit at the bottom
 
     # ── Panel 3: degradation vs. alpha per method ──
     ax = axes[2]
