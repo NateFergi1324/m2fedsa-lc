@@ -11,7 +11,7 @@ Status values: `todo`, `running`, `done`. Cost estimates assume a Colab Pro L4 a
 
 ## Ground rules
 
-- **No default changes during a sweep.** While a sweep runs on Colab, nothing merged to `main` changes default behavior. Resumed Colab sessions `git pull` before continuing, so a mid-sweep default change would mix two versions of the code in one results file.
+- **Work happens on `dev`; `main` stays stable.** All roadmap work is pushed to the `dev` branch. `main` only receives merges from `dev` when no sweep is running, because the Colab notebook clones `main` and runs `git pull` every time a session resumes. Changing `main` mid-sweep would mix two versions of the code in one results file.
 - **Behavior changes go behind flags.** Every behavior change lands behind a `Config` flag whose default reproduces v3 exactly. With defaults, the parity check (package vs. the original notebook code) must still pass.
 - **New behavior gets its own preset.** It runs under a new sweep preset (`v4`, `a1`, …) with its own results file, never appended to `results_v3.json`.
 - **Every change gets a test.** Each fix or feature adds a unit test on the tiny CPU backbones in `tests/`.
