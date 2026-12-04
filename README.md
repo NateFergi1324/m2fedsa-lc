@@ -149,6 +149,10 @@ The tests build tiny randomly initialized Swin and RoBERTa models, so they run o
 * Model attribute names, and so state-dict keys, are unchanged from the notebook. The modality-aware FedAvg grouping depends on them.
 * The package was checked against the notebook's own code on tiny backbones. Weights, forward outputs, both loss stages, VQ codebook updates, the LR schedule, Dirichlet partitions and FedAvg all match exactly.
 
+## Roadmap
+
+Planned fixes, the open ablations (A1–A5), the modality-specific compressors (Variant C and C+) and the compute budget are tracked in [ROADMAP.md](ROADMAP.md).
+
 ## Reference
 
 M2FedSA: Zhang et al., ICML 2024. This project builds on its U-shaped split architecture, DAFS adapters and DKTS losses.
