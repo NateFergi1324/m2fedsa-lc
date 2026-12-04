@@ -73,8 +73,8 @@ A `v4` preset runs the v3 configuration with C1–C7 and C9 on.
 | Status | Runs | Count | Cost |
 |---|---|---|---|
 | todo | Centralized: 4 methods × 3 seeds | 12 | ~36 units |
-| todo | Decide what to do with β=0.1 before spending units on it. At 18 rounds and 2 local epochs no method learns (v3), so v4 at the same budget would only reproduce chance. Options: drop it, or give it more rounds and fewer local epochs. | — | none |
-| todo | Federated: 4 methods × β {0.1, 0.5, 1.0}, seed 42 | 12 | ~70 units |
+| done | Decide what to do with β=0.1. At 18 rounds and 2 local epochs no method learns (v3). **Decision (2026-12-04): keep β=0.1 and give it more training rounds.** `FederatedConfig.num_rounds` and `stage1_rounds` already exist, so the v4 preset only has to set them for the β=0.1 runs. The exact round count is still open. | — | none |
+| todo | Federated: 4 methods × β {0.1, 0.5, 1.0}, seed 42, with more rounds for β=0.1 | 12 | ~70 units at 18 rounds each; the β=0.1 runs cost more in proportion to their extra rounds |
 | todo | Federated extra seeds (123, 7) for B1 and Variant B × 3 β. This properly tests the VQ robustness claim. | 12 | ~70 units |
 
 ## Phase 4: ablations from the proposal
